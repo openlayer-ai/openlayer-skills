@@ -1,6 +1,6 @@
 ---
 name: openlayer-monitoring
-description: Instrument an app with Openlayer tracing for live monitoring. Use when adding observability to LLM/agent code, wrapping an LLM client, or auditing existing Openlayer instrumentation.
+description: Instrument an app with Openlayer tracing for live monitoring. Use when adding observability to LLM/agent code in any language (Python/TypeScript tracers; OpenTelemetry, Gateway or row streaming for Java, Go, C#/.NET and Ruby), wrapping an LLM client, or auditing existing Openlayer instrumentation.
 ---
 
 # Openlayer Monitoring — Instrumentation
@@ -15,6 +15,28 @@ tokens, cost, latency) that Openlayer runs tests and alerts on.
 - Quickstart: https://docs.openlayer.com/monitoring/instrument.md
 - Other integrations (LangChain callback, LiteLLM, Bedrock, Gemini, ADK, etc.): https://docs.openlayer.com/monitoring/alternative-integrations.md
 - TypeScript: look up the TS SDK section from https://docs.openlayer.com/llms.txt
+
+## Languages without a tracer (Java, Go, C#/.NET, Ruby)
+
+Only the Python and TypeScript SDKs ship a tracer. The Java and Go SDKs, the C#/.NET SDK (until the
+SDK ships a tracer), and the Ruby SDK (beyond its one Google Conversational Search integration) are
+REST clients. Do **not** hand-roll a `trace` equivalent on top of them. Use, in order:
+
+1. **OpenTelemetry endpoint** — the app uses an OTel-instrumented LLM framework (Semantic Kernel,
+   Microsoft Agent Framework, Spring AI, Microsoft.Extensions.AI / the OpenAI .NET SDK,
+   OpenLLMetry / OpenLIT, ...). Add an OTLP exporter pointed at Openlayer:
+   https://docs.openlayer.com/integrations/opentelemetry.md, then the framework page
+   (e.g. https://docs.openlayer.com/integrations/semantic-kernel.md,
+   https://docs.openlayer.com/integrations/microsoft-agent-framework.md,
+   https://docs.openlayer.com/integrations/spring-ai.md).
+2. **Openlayer Gateway** — the app calls LLM APIs directly: point the client's base URL at the
+   gateway; no instrumentation code (`references/gateway.md`,
+   https://docs.openlayer.com/gateway/observability.md).
+3. **Stream rows** — simple apps: send one row per request with the SDK's data-stream call (or REST
+   `POST /data-stream`). See `references/data-streaming.md` and
+   https://docs.openlayer.com/monitoring/alternative-integrations.md.
+
+Steps 3 and 5 below are Python/TypeScript-only. Step 4 (verify one trace lands) applies to every path.
 
 ## Workflow
 
@@ -158,3 +180,6 @@ Tests run on the live traces — to add quality checks, see the tests docs
 | Assuming TS auto-publishes without the pipeline env var | Silent no-op | TS publishes only when `OPENLAYER_INFERENCE_PIPELINE_ID` is set; `OPENLAYER_DISABLE_PUBLISH=true` disables |
 | A traced function takes a callback, client, or session as a parameter | 400 `Not all input variables specified in inputVariableNames are in the dataset` — the name is declared, the value is dropped on serialization | Pass plain data and build the non-serializable value inside the function (see "keep them serializable" above) |
 | `OPENLAYER_BASE_URL` set without the `/v1` suffix | 404s on every publish, or traces that silently never land | The SDK's base URL is the full API root and **includes** `/v1` — unlike the CLI profile URL, which omits it (see `references/cli.md`) |
+| OTel exporter left on gRPC (.NET OTLP exporter and Java SDK autoconfigure default to `grpc`) | No traces arrive — Openlayer's endpoint speaks OTLP over HTTP (protobuf), not gRPC | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`; in Go use `otlptracehttp`, not `otlptracegrpc` |
+| Signal-specific endpoint (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, .NET `Endpoint` set in code) given the base URL | Traces never land — these settings are used as-is, without `/v1/traces` appended | Use the full `https://api.openlayer.com/v1/otel/v1/traces`; the generic `OTEL_EXPORTER_OTLP_ENDPOINT` takes `https://api.openlayer.com/v1/otel` |
+| OTLP headers with only `Authorization` | 400 `You must specify the pipeline ID in the x-bt-parent header` — nothing lands | `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <key>, x-bt-parent=pipeline_id:<pipeline id>"`; the pipeline must be an LLM pipeline |
