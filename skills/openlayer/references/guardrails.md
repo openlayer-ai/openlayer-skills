@@ -1,6 +1,6 @@
 ---
 name: openlayer-guardrails
-description: Add Openlayer runtime guardrails (PII, prompt-injection) to an app to block, redact, or log unsafe inputs/outputs. Use when the user must PREVENT bad outputs at request time, not just observe them. Covers the openlayer-guardrails Python package and gateway-level guardrails.
+description: Add Openlayer runtime guardrails (PII, prompt-injection) to an app to block, redact, or log unsafe inputs/outputs. Use when the user must PREVENT bad outputs at request time, not just observe them. Covers the openlayer-guardrails Python package, the Openlayer.Guardrails .NET packages, and gateway-level guardrails.
 ---
 
 # Openlayer Guardrails
@@ -75,7 +75,28 @@ On a guarded trace, the published row carries `has_guardrails: true`, top-level
 
 > Install note: the `[pii]` extra pulls Presidio, and `PIIGuardrail` auto-downloads a spaCy model
 > (`en_core_web_lg`) on first construction. On a clean environment you may also need `click` (a spaCy
-> transitive dep). `[prompt-injection]` / `[toxicity]` pull `torch` + `transformers` (large).
+> transitive dep). `[prompt-injection]` / `[toxicity]` pull `torch` + `transformers` (large) and
+> download their model from the Hugging Face Hub on first use.
+
+**No Hub access (mirror, on-prem, air-gapped):** the Hugging Face guardrails read `HF_ENDPOINT` /
+`HF_TOKEN` / `HF_HUB_OFFLINE` (set them before `transformers` is imported) and accept `model_id` (repo
+ID or local folder), `revision` and `hf_token` (`openlayer-guardrails` 2.1.0+). The spaCy model is a pip
+package: install it from the internal index; `HF_ENDPOINT` does not apply. Details:
+https://docs.openlayer.com/guardrails/overview.md
+
+## Option A (.NET) — Openlayer.Guardrails NuGet packages
+
+C# / .NET apps use `Openlayer.Guardrails` (`PiiGuardrail`, `CpniGuardrail`; pure managed) and
+`Openlayer.Guardrails.Onnx` (`ToxicityEnGuardrail`, `ToxicityPtGuardrail`, `PromptInjectionGuardrail`,
+`BertNerModel`; ONNX Runtime). Fetch https://docs.openlayer.com/guardrails/dotnet.md for install and
+usage. What differs from Python:
+
+- **No tracing hook.** The C# SDK has no `@trace`, so call `CheckInput(dict)` before and
+  `CheckOutput(output, inputs)` after the LLM call and act on `result.Action` yourself.
+- **Models are never downloaded.** The ONNX guardrails read a folder exported once with
+  `optimum-cli export onnx` (`ModelDirectory`, or `OPENLAYER_GUARDRAILS_MODELS_DIR`).
+- **`PERSON` / `LOCATION` / `ORGANIZATION` need a NER model.** spaCy does not run on .NET; pass
+  `NlpEngineOptions.NerModel = new BertNerModel(...)`. Without it those entities are not detected.
 
 ## Option B — at the Gateway (no app code)
 
@@ -97,7 +118,11 @@ responses** — tokens reach the user before the check.
 | Missing the extra (`[pii]` / `[prompt-injection]` / `[toxicity]`) | Runtime failure | Install the extra the guardrail needs |
 | `[pii]` installed but PIIGuardrail still errors ("Presidio is required") | spaCy import chain incomplete on a clean env | Ensure `click` is present; the spaCy model auto-downloads on first construction (allow network) |
 | Expecting a block guardrail to raise/stop by default | Default `block_strategy` substitutes inputs and the function still runs | Set `block_strategy=BlockStrategy.RAISE_EXCEPTION` (effective in the `@trace` path; in standalone, act on `result.action` yourself) |
-| Assuming every PII entity is detected | Presidio recognizers are confidence-based; some entities/formats (e.g. `US_SSN`, bare local phone numbers) fall below the threshold and pass through | Verify detection for your entity set; lean on well-supported entities (`EMAIL_ADDRESS`, `CREDIT_CARD`, `IP_ADDRESS`) |
+| Python model guardrail fails behind a firewall / in an air-gapped image | It downloads from the Hub on first use | Set `HF_ENDPOINT` + `HF_TOKEN` (mirror) before importing `transformers`, or pass `model_id="/local/folder"`; pin with `revision` |
+| Porting the Python `@trace(guardrails=[...])` pattern to C# | The .NET SDK has no tracing | Call `CheckInput` / `CheckOutput` around the LLM call and branch on `result.Action` |
+| .NET ONNX guardrail throws on a missing `model.onnx` | The .NET packages never download models | Export the model with `optimum-cli export onnx` and set `ModelDirectory` or `OPENLAYER_GUARDRAILS_MODELS_DIR` |
+| .NET `PiiGuardrail` misses names, places or organizations | No NER model is configured | Set `NlpEngineOptions.NerModel = new BertNerModel(...)` |
+| Assuming every PII entity is detected | Presidio recognizers are confidence-based; some entities/formats (e.g. `US_SSN`, bare local phone numbers) fall below the threshold and pass through; well-known sample values such as SSN `123-45-6789` are rejected as invalid | Verify detection for your entity set; lean on well-supported entities (`EMAIL_ADDRESS`, `CREDIT_CARD`, `IP_ADDRESS`) |
 | Calling `check_input("text")` / `check_output("text")` | They take an inputs **dict** (output check needs both args) | `check_input({...})` / `check_output(output, {...})` |
 | Relying on output guardrails with streaming | Unsafe tokens already sent | Don't stream when an output guardrail must hold, or guard at input |
 | Using a guardrail where a monitoring test suffices | Needless latency | Reserve guardrails for prevention; observe with tests |
