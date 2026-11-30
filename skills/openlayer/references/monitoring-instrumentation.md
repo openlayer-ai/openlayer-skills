@@ -1,6 +1,6 @@
 ---
 name: openlayer-monitoring
-description: Instrument an app with Openlayer tracing for live monitoring. Use when adding observability to LLM/agent code, wrapping an LLM client, or auditing existing Openlayer instrumentation.
+description: Instrument an app with Openlayer tracing for live monitoring. Use when adding observability to LLM/agent code in any language (Python/TypeScript/C# tracers; OpenTelemetry, Gateway or row streaming for Java, Go and Ruby), wrapping an LLM client, or auditing existing Openlayer instrumentation.
 ---
 
 # Openlayer Monitoring — Instrumentation
@@ -15,6 +15,38 @@ tokens, cost, latency) that Openlayer runs tests and alerts on.
 - Quickstart: https://docs.openlayer.com/monitoring/instrument.md
 - Other integrations (LangChain callback, LiteLLM, Bedrock, Gemini, ADK, etc.): https://docs.openlayer.com/monitoring/alternative-integrations.md
 - TypeScript: look up the TS SDK section from https://docs.openlayer.com/llms.txt
+
+## C# / .NET
+
+The `Openlayer` NuGet package (0.2.0+) ships a tracer in `Openlayer.Tracing`: `Tracer.TraceAsync(name,
+inputs, fn)` / `Tracer.StartStep(...)` for your own steps, and `IChatClient.WithOpenlayerTracing()` to
+auto-trace any `Microsoft.Extensions.AI` chat client (OpenAI, Azure OpenAI, Ollama, ...; the app needs
+the provider adapter, e.g. `Microsoft.Extensions.AI.OpenAI` for `AsIChatClient()`). Same env vars as
+below. Read the "Tracing" section of https://github.com/openlayer-ai/openlayer-csharp#tracing for the
+current API. Use the OpenTelemetry route below only when the app is already on Semantic Kernel or
+Microsoft Agent Framework telemetry.
+
+## Languages without a tracer (Java, Go, Ruby)
+
+Only the Python, TypeScript and C# SDKs ship a tracer. The Java and Go SDKs and the Ruby SDK (beyond
+its one Google Conversational Search integration) are REST clients. Do **not** hand-roll a `trace`
+equivalent on top of them. Use, in order:
+
+1. **OpenTelemetry endpoint** — the app uses an OTel-instrumented LLM framework (Semantic Kernel,
+   Microsoft Agent Framework, Spring AI, Microsoft.Extensions.AI / the OpenAI .NET SDK,
+   OpenLLMetry / OpenLIT, ...). Add an OTLP exporter pointed at Openlayer:
+   https://docs.openlayer.com/integrations/opentelemetry.md, then the framework page
+   (e.g. https://docs.openlayer.com/integrations/semantic-kernel.md,
+   https://docs.openlayer.com/integrations/microsoft-agent-framework.md,
+   https://docs.openlayer.com/integrations/spring-ai.md).
+2. **Openlayer Gateway** — the app calls LLM APIs directly: point the client's base URL at the
+   gateway; no instrumentation code (`references/gateway.md`,
+   https://docs.openlayer.com/gateway/observability.md).
+3. **Stream rows** — simple apps: send one row per request with the SDK's data-stream call (or REST
+   `POST /data-stream`). See `references/data-streaming.md` and
+   https://docs.openlayer.com/monitoring/alternative-integrations.md.
+
+Steps 3 and 5 below are written for Python/TypeScript (C# equivalents: see above). Step 4 (verify one trace lands) applies to every path.
 
 ## Workflow
 
@@ -158,3 +190,8 @@ Tests run on the live traces — to add quality checks, see the tests docs
 | Assuming TS auto-publishes without the pipeline env var | Silent no-op | TS publishes only when `OPENLAYER_INFERENCE_PIPELINE_ID` is set; `OPENLAYER_DISABLE_PUBLISH=true` disables |
 | A traced function takes a callback, client, or session as a parameter | 400 `Not all input variables specified in inputVariableNames are in the dataset` — the name is declared, the value is dropped on serialization | Pass plain data and build the non-serializable value inside the function (see "keep them serializable" above) |
 | `OPENLAYER_BASE_URL` set without the `/v1` suffix | 404s on every publish, or traces that silently never land | The SDK's base URL is the full API root and **includes** `/v1` — unlike the CLI profile URL, which omits it (see `references/cli.md`) |
+| C# trace never shows up in a short-lived app (console, function, test) | Traces publish in the background when the root step ends; the process exits first | `await Tracer.FlushAsync()` before exit |
+| C# child steps appear as separate traces | `Tracer.StartStep` was called inside an `async` helper that returned the step; the active step does not flow back to the caller | Start the step in the method that does the work (`using var step = Tracer.StartStep(...)`) or wrap the work in `Tracer.TraceAsync(...)` |
+| OTel exporter left on gRPC (.NET OTLP exporter and Java SDK autoconfigure default to `grpc`) | No traces arrive — Openlayer's endpoint speaks OTLP over HTTP (protobuf), not gRPC | Set `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`; in Go use `otlptracehttp`, not `otlptracegrpc` |
+| Signal-specific endpoint (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, .NET `Endpoint` set in code) given the base URL | Traces never land — these settings are used as-is, without `/v1/traces` appended | Use the full `https://api.openlayer.com/v1/otel/v1/traces`; the generic `OTEL_EXPORTER_OTLP_ENDPOINT` takes `https://api.openlayer.com/v1/otel` |
+| OTLP headers with only `Authorization` | 400 `You must specify the pipeline ID in the x-bt-parent header` — nothing lands | `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <key>, x-bt-parent=pipeline_id:<pipeline id>"`; the pipeline must be an LLM pipeline |

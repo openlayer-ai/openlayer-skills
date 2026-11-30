@@ -73,7 +73,7 @@ Preference order: search (when topic is fuzzy) → `llms.txt` lookup → fetch t
 | If the user wants to…                                   | Read                                      |
 | ------------------------------------------------------- | ----------------------------------------- |
 | **Debug a setup that isn't working** (no traces, push/413, auth, base URL) | `references/troubleshooting.md` |
-| Add live tracing / observability to code               | `references/monitoring-instrumentation.md` |
+| Add live tracing / observability to code (any language, incl. OpenTelemetry) | `references/monitoring-instrumentation.md` |
 | Monitor or evaluate a traditional / tabular ML model (scikit-learn, XGBoost, regression/classification) | `references/traditional-ml.md` |
 | Set up offline evals (`openlayer.json` / `tests.json`)  | `references/development-setup.md`          |
 | Create or choose tests / thresholds                     | `references/tests.md`                      |
