@@ -94,7 +94,8 @@ usage. What differs from Python:
 - **No tracing hook.** The C# SDK has no `@trace`, so call `CheckInput(dict)` before and
   `CheckOutput(output, inputs)` after the LLM call and act on `result.Action` yourself.
 - **Models are never downloaded.** The ONNX guardrails read a folder exported once with
-  `optimum-cli export onnx` (`ModelDirectory`, or `OPENLAYER_GUARDRAILS_MODELS_DIR`).
+  `tools/export/export_onnx.py` from https://github.com/openlayer-ai/openlayer-guardrails-csharp
+  (`ModelDirectory`, or `OPENLAYER_GUARDRAILS_MODELS_DIR`).
 - **`PERSON` / `LOCATION` / `ORGANIZATION` need a NER model.** spaCy does not run on .NET; pass
   `NlpEngineOptions.NerModel = new BertNerModel(...)`. Without it those entities are not detected.
 
@@ -120,7 +121,7 @@ responses** — tokens reach the user before the check.
 | Expecting a block guardrail to raise/stop by default | Default `block_strategy` substitutes inputs and the function still runs | Set `block_strategy=BlockStrategy.RAISE_EXCEPTION` (effective in the `@trace` path; in standalone, act on `result.action` yourself) |
 | Python model guardrail fails behind a firewall / in an air-gapped image | It downloads from the Hub on first use | Set `HF_ENDPOINT` + `HF_TOKEN` (mirror) before importing `transformers`, or pass `model_id="/local/folder"`; pin with `revision` |
 | Porting the Python `@trace(guardrails=[...])` pattern to C# | The .NET SDK has no tracing | Call `CheckInput` / `CheckOutput` around the LLM call and branch on `result.Action` |
-| .NET ONNX guardrail throws on a missing `model.onnx` | The .NET packages never download models | Export the model with `optimum-cli export onnx` and set `ModelDirectory` or `OPENLAYER_GUARDRAILS_MODELS_DIR` |
+| .NET ONNX guardrail throws on a missing `model.onnx` | The .NET packages never download models | Export the models with the repo's `tools/export/export_onnx.py` and set `ModelDirectory` or `OPENLAYER_GUARDRAILS_MODELS_DIR` |
 | .NET `PiiGuardrail` misses names, places or organizations | No NER model is configured | Set `NlpEngineOptions.NerModel = new BertNerModel(...)` |
 | Assuming every PII entity is detected | Presidio recognizers are confidence-based; some entities/formats (e.g. `US_SSN`, bare local phone numbers) fall below the threshold and pass through; well-known sample values such as SSN `123-45-6789` are rejected as invalid | Verify detection for your entity set; lean on well-supported entities (`EMAIL_ADDRESS`, `CREDIT_CARD`, `IP_ADDRESS`) |
 | Calling `check_input("text")` / `check_output("text")` | They take an inputs **dict** (output check needs both args) | `check_input({...})` / `check_output(output, {...})` |
