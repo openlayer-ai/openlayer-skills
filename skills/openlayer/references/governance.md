@@ -25,8 +25,9 @@ Docs (concepts): https://docs.openlayer.com/governance/overview.md and the per-t
 
 All endpoints take bearer `OPENLAYER_API_KEY` (workspace-scoped). Most are keyed by **`workspaceId`** —
 get yours from `GET /projects` (each project carries a `workspaceId` field) or the workspace settings
-page in the app. Governance endpoints are **not** in the public OpenAPI spec; the shapes below are
-authoritative — cross-check the governance docs pages, not the spec.
+page in the app. Governance endpoints are in the REST API reference (e.g.
+https://docs.openlayer.com/api-reference/rest/governance/create-rule.md); confirm schemas there and in the
+governance docs pages.
 
 - **Frameworks:** `GET|POST /workspaces/{workspaceId}/frameworks` (create needs only `name`) ·
   `GET|PUT|DELETE /frameworks/{id}` (only custom frameworks delete; built-ins are `immutable` with a
@@ -49,7 +50,9 @@ authoritative — cross-check the governance docs pages, not the spec.
   `development_traces_enabled`, `development_notifications_enabled`, `monitoring_mode_enabled`,
   `monitoring_traces_enabled`, `monitoring_sessions_enabled`, `monitoring_users_enabled`,
   `monitoring_notifications_enabled`, `test_setup`, `project_risk_level_set`, `project_description_set`,
-  `project_owner_set`.
+  `project_owner_set`, `test_coverage`. `test_coverage` also needs `automationParams` with snake_case
+  inner keys: `categories` (required; each `{name, subtypes, metric_keys?}`), plus optional `mode` and
+  `required_step_names`. Unknown keys are rejected with 400.
 - **Auto-create `test_setup` tests:** `autoCreateTests` and `autoCreateTestRuleIds` on
   `PUT /frameworks/{id}`, and the UI review:
   https://docs.openlayer.com/governance/api-access.md and
