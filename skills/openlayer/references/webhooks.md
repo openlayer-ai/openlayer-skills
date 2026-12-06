@@ -28,9 +28,10 @@ Envelope: `{ "type": ..., "timestamp": ..., "data": {...} }`. For `tests.result.
 ids are nested under **`data.tests`**: `{ total, passing, failing, skipped, running, projectId,
 projectVersionId, inferencePipelineId }` (verified).
 
-> The endpoint **URL must be HTTPS for delivery.** A plain `http://` URL is *accepted at subscription
-> creation* but the delivery worker refuses it ("Refusing to deliver to non-HTTPS URL"), so deliveries
-> fail. Register an HTTPS endpoint.
+> The endpoint **URL must be HTTPS and publicly resolvable** — no localhost/private/internal IPs, no
+> `openlayer.com` hosts, no credentials in the URL. Create/update returns **400** otherwise. For local
+> dev, expose the endpoint through a public HTTPS tunnel. The delivery log has status/timing but no
+> response body (`responseBody` is always null), so debug on the receiving side.
 
 ## Verify the signature (always)
 
@@ -63,4 +64,5 @@ Deliveries expect a 2xx within ~10s; failures retry up to 3× with backoff. Dedu
 | Signing only the body | Signature mismatch | Sign `{id}.{timestamp}.{body}` |
 | `==` string compare on signatures | Timing-attack risk | Use `hmac.compare_digest` |
 | Ignoring retries | Duplicate processing | Dedupe on `webhook-id` |
+| Registering a `localhost`/private-IP endpoint | 400 on create/update | Use a public HTTPS tunnel |
 | Slow/non-2xx endpoint | Marked failed, retried | Respond 2xx fast; do work async |
