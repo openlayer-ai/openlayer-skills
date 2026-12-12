@@ -74,6 +74,10 @@ authoritative — cross-check the governance docs pages, not the spec.
   `POST /storage/presigned-url?objectName=<name>`, which returns both a `storageUri` and a one-time upload
   `url`), then upload to that `url` as **multipart/form-data** (`curl -F "file=@..."`) — it rejects `PUT`
   (405) and a raw POST body (415) — and post the returned `storageUri` — see `references/data-access.md`.
+  For a document rule whose source lives in Confluence, `POST /rule-results/{id}/evidence/confluence` with
+  `{"pageId", "version"}` attaches an immutable versioned snapshot instead of downloading and re-uploading
+  the file (document rules only). Both the workspace and the calling user must have connected Confluence in
+  the app first.
 
 Bearer `OPENLAYER_API_KEY` is sufficient for all of the above (no cookie/admin auth needed).
 
@@ -107,6 +111,7 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Rule create with only `name` | 400 (scope/type required) | Include `scope` and `type` |
 | Evidence POST with the wrong field, or an extra field (e.g. `fileName`) | 400 (field required / "Unknown field") | Send exactly one field matching `evidenceType`: `storageUri`/`url`/`text`, nothing else |
 | Uploading to the presigned URL with `PUT` or a raw body | 405 / 415 | POST as `multipart/form-data` (`curl -F "file=@..."`) |
+| Exporting a Confluence page and uploading via presigned URL | Loses Confluence page version tracking | Use `POST /rule-results/{id}/evidence/confluence` with `{"pageId", "version"}` (after connecting Confluence in the app) |
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need uploads |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
