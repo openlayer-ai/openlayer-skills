@@ -49,7 +49,11 @@ authoritative — cross-check the governance docs pages, not the spec.
   `development_traces_enabled`, `development_notifications_enabled`, `monitoring_mode_enabled`,
   `monitoring_traces_enabled`, `monitoring_sessions_enabled`, `monitoring_users_enabled`,
   `monitoring_notifications_enabled`, `test_setup`, `project_risk_level_set`, `project_description_set`,
-  `project_owner_set`.
+  `project_owner_set`. An `evidence` rule can also carry `evidenceGuidance` (markdown) and an evidence
+  template (`evidenceTemplateName` + `evidenceTemplateStorageUri`, optional
+  `evidenceTemplateDescription`): evidence rules only, built-in rules' guidelines are read-only, and the
+  template URI must be your own presigned upload in the workspace (`POST` to upload,
+  `GET /storage/presigned-url` to download).
 - **Auto-create `test_setup` tests:** `autoCreateTests` and `autoCreateTestRuleIds` on
   `PUT /frameworks/{id}`, and the UI review:
   https://docs.openlayer.com/governance/api-access.md and
@@ -110,4 +114,5 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need uploads |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
-| Uploading evidence that doesn't match the rule's intent | Rule stays effectively unmet | Match the document to the specific rule |
+| Uploading evidence that doesn't match the rule's intent | Rule stays effectively unmet | Read the rule's `evidenceGuidance` and template (if set) before preparing evidence |
+| Setting an evidence template without both `evidenceTemplateName` and your own workspace `evidenceTemplateStorageUri` (or on a platform/built-in rule) | 400 / 403 | Evidence rules only (custom for edits); pair a name with a `storageUri` you uploaded via `POST /storage/presigned-url` (empty string clears a field) |
