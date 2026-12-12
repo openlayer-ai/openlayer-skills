@@ -69,9 +69,10 @@ authoritative — cross-check the governance docs pages, not the spec.
 - **Evidence:** `GET|POST /rule-results/{id}/evidence` — the required field depends on the rule's
   `evidenceType`: document → `storageUri`, url → `url`, text → `text`. Send **only** that one field (e.g.
   `{"storageUri": "..."}`) — an extra field like `fileName` gets 400 "Unknown field." Posting valid
-  evidence flips the rule-result from `pending` to `passing` unless the workspace has
-  `requireEvidenceReview` enabled (non-attestation evidence then stays `pending` until a different user
-  approves it via `POST /evidence/{id}/review`, and rejection sets the result to `failing`). For a
+  evidence flips the rule-result from `pending` to `passing` unless `requireEvidenceReview` or the
+  Evidence review AI feature is on (non-attestation evidence then stays `pending` until a different user
+  approves it via `POST /evidence/{id}/review` — or AI review auto-decides — and rejection sets the
+  result to `failing`). For a
   **document**, get the `storageUri` by
   uploading the file first via the storage presigned-URL flow (`client.storage.presigned_url` /
   `POST /storage/presigned-url?objectName=<name>`, which returns both a `storageUri` and a one-time upload
@@ -110,7 +111,7 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Rule create with only `name` | 400 (scope/type required) | Include `scope` and `type` |
 | Evidence POST with the wrong field, or an extra field (e.g. `fileName`) | 400 (field required / "Unknown field") | Send exactly one field matching `evidenceType`: `storageUri`/`url`/`text`, nothing else |
 | Uploading to the presigned URL with `PUT` or a raw body | 405 / 415 | POST as `multipart/form-data` (`curl -F "file=@..."`) |
-| Expecting `passing` right after posting evidence, or trying to approve your own upload | Result stays `pending` when `requireEvidenceReview` is on; self-review returns 403 | Check `evidenceReviewState` / `reviewStatus`; a different user (project/workspace admin or lifecycle reviewer) must approve via `POST /evidence/{id}/review` |
+| Expecting `passing` right after posting evidence, or trying to approve your own upload | Result stays `pending` when `requireEvidenceReview` or the Evidence review AI feature is on (or flips to `failing` if rejected); self-review returns 403 | Check `evidenceReviewState` / `reviewStatus` (and `aiReviewStatus` / `aiRecommendation` / `aiReason` if AI review is on); unless AI auto-decides, a different user must approve via `POST /evidence/{id}/review` |
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need uploads |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
