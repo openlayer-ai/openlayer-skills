@@ -54,6 +54,11 @@ governance docs pages.
   `project_owner_set`, `test_coverage`. `test_coverage` also needs `automationParams` with snake_case
   inner keys: `categories` (required; each `{name, subtypes, metric_keys?}`), plus optional `mode` and
   `required_step_names`. Unknown keys are rejected with 400.
+  An `evidence` rule can also carry `evidenceGuidance` (markdown) and an evidence
+  template (`evidenceTemplateName` + `evidenceTemplateStorageUri`, optional
+  `evidenceTemplateDescription`): evidence rules only, built-in rules' guidelines are read-only, and the
+  template URI must be your own presigned upload in the workspace (`POST` to upload,
+  `GET /storage/presigned-url` to download).
 - **Auto-create `test_setup` tests:** `autoCreateTests` and `autoCreateTestRuleIds` on
   `PUT /frameworks/{id}`, and the UI review:
   https://docs.openlayer.com/governance/api-access.md and
@@ -129,4 +134,5 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need a submission (document, link, statement, or attestation) |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
-| Uploading evidence that doesn't match the rule's intent | Rule stays effectively unmet | Match the document to the specific rule |
+| Uploading evidence that doesn't match the rule's intent | Rule stays effectively unmet | Read the rule's `evidenceGuidance` and template (if set) before preparing evidence |
+| Setting an evidence template without both `evidenceTemplateName` and your own workspace `evidenceTemplateStorageUri` (or on a platform/built-in rule) | 400 / 403 | Evidence rules only (custom for edits); pair a name with a `storageUri` you uploaded via `POST /storage/presigned-url` (empty string clears a field) |
