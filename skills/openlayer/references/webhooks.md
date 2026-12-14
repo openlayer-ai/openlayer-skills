@@ -24,6 +24,9 @@ accepted (`Authorization: Bearer <API key>`); the key's role ceiling and workspa
   https://docs.openlayer.com/security/webhooks/manage-webhooks.md
 - Delivery log (`GET …/webhooks/{id}/deliveries`, 90-day retention):
   https://docs.openlayer.com/security/webhooks/manage-webhooks.md
+- **MCP:** when the Openlayer MCP is connected, create, list, update, and delete workspace webhooks
+  with `create_alert_webhook`, `get_alert_settings`, `update_alert_webhook`, and `delete_alert_webhook`.
+  `create_alert_webhook` shows the signing secret once.
 
 ## Event types
 
