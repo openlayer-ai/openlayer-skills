@@ -76,14 +76,18 @@ governance docs pages.
   "Unknown field." Posting valid evidence of those types flips the rule-result from `pending` to
   `passing` unless `requireEvidenceReview` or the Evidence review AI feature is on (non-attestation
   evidence then stays `pending` until a different user approves it via `POST /evidence/{id}/review` — or
-  AI review auto-decides — and rejection sets the result to `failing`). For a **document**, get the `storageUri` by uploading the file first via the storage
-  presigned-URL flow (`client.storage.presigned_url` /
+  AI review auto-decides — and rejection sets the result to `failing`). For a **document**, get the `storageUri`
+  by uploading the file first via the storage presigned-URL flow (`client.storage.presigned_url` /
   `POST /storage/presigned-url?objectName=<name>`, which returns `storageUri`, a one-time upload `url`,
   and optional `fields`), then post the returned `storageUri` — see `references/data-access.md`. Match
   the upload method to the `storageUri` scheme (the SDK upload helpers handle this automatically):
   `s3://` and `local://` take a `multipart/form-data` POST (for `s3://`, send every key/value from
   `fields` before the `file` field); `azure://`, `gcs://`, and `oci://` take a raw-bytes `PUT` with the
   file's `Content-Type` (`azure://` also requires `x-ms-blob-type: BlockBlob`).
+  For a document rule whose source lives in Confluence, `POST /rule-results/{id}/evidence/confluence` with
+  `{"pageId", "version"}` attaches an immutable versioned snapshot instead of downloading and re-uploading
+  the file (document rules only). Both the workspace and the calling user must have connected Confluence in
+  the app first.
   An **attestation** posts `value`, `periodStart`, `periodEnd` (`YYYY-MM-DD`, end not in the future), and
   `description`; optional proof is `url` or `storageUri` (not both), and `unit` must match the rule if
   sent. Only the latest `periodEnd` counts. https://docs.openlayer.com/governance/api-access.md
@@ -121,6 +125,7 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Evidence POST with the wrong field, or an extra field (e.g. `fileName`) | 400 (field required / "Unknown field") | For document, url, and text, send exactly one field matching `evidenceType`: `storageUri`/`url`/`text`. An attestation needs `value`, `periodStart`, `periodEnd`, and `description` (https://docs.openlayer.com/governance/api-access.md) |
 | Using one upload method for every presigned URL | Upload rejected by the storage backend | Pick by `storageUri` scheme: `s3://` & `local://` → `multipart/form-data` POST (`s3://` with `fields` before `file`); `azure://`, `gcs://`, `oci://` → raw `PUT` with `Content-Type` (`azure://` adds `x-ms-blob-type: BlockBlob`) |
 | Expecting `passing` right after posting evidence, or trying to approve your own upload | Result stays `pending` when `requireEvidenceReview` or the Evidence review AI feature is on (or flips to `failing` if rejected); self-review returns 403 | Check `evidenceReviewState` / `reviewStatus` (and `aiReviewStatus` / `aiRecommendation` / `aiReason` if AI review is on); unless AI auto-decides, a different user must approve via `POST /evidence/{id}/review` |
+| Exporting a Confluence page and uploading via presigned URL | Loses Confluence page version tracking | Use `POST /rule-results/{id}/evidence/confluence` with `{"pageId", "version"}` (after connecting Confluence in the app) |
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need a submission (document, link, statement, or attestation) |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
