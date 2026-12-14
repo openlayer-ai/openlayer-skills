@@ -73,6 +73,9 @@ name makes the test silently **SKIPPED** ("column not in dataset"), which a "0 f
 - **Fixing a skipped test does not erase its old result.** Correct the definition and reevaluate with
   overwrite when supported. If an obsolete definition or stale skipped result still wins default list
   ordering, archive that test and create a clean replacement so users do not keep selecting it.
+- **To judge an agent's trajectory/tool use, set `trace_context: "full"`** (optionally `max_trace_tokens`)
+  in `llmRubricV2` `insightParameters`: default mode silently passes traces over 10k chars as `None`.
+  Full mode excludes traceless rows (`excludedRowCount`) and SKIPS step-scoped tests.
 
 ## Catalog at a glance
 
