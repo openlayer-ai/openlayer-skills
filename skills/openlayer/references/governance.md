@@ -76,9 +76,12 @@ governance docs pages.
   "Unknown field." Posting valid evidence of those types flips the rule-result from `pending` to
   `passing`. For a **document**, get the `storageUri` by uploading the file first via the storage
   presigned-URL flow (`client.storage.presigned_url` /
-  `POST /storage/presigned-url?objectName=<name>`, which returns both a `storageUri` and a one-time upload
-  `url`), then upload to that `url` as **multipart/form-data** (`curl -F "file=@..."`) — it rejects `PUT`
-  (405) and a raw POST body (415) — and post the returned `storageUri` — see `references/data-access.md`.
+  `POST /storage/presigned-url?objectName=<name>`, which returns `storageUri`, a one-time upload `url`,
+  and optional `fields`), then post the returned `storageUri` — see `references/data-access.md`. Match
+  the upload method to the `storageUri` scheme (the SDK upload helpers handle this automatically):
+  `s3://` and `local://` take a `multipart/form-data` POST (for `s3://`, send every key/value from
+  `fields` before the `file` field); `azure://`, `gcs://`, and `oci://` take a raw-bytes `PUT` with the
+  file's `Content-Type` (`azure://` also requires `x-ms-blob-type: BlockBlob`).
   An **attestation** posts `value`, `periodStart`, `periodEnd` (`YYYY-MM-DD`, end not in the future), and
   `description`; optional proof is `url` or `storageUri` (not both), and `unit` must match the rule if
   sent. Only the latest `periodEnd` counts. https://docs.openlayer.com/governance/api-access.md
@@ -114,7 +117,7 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Expecting auto-created tests from framework POST, a disabled framework, or the PUT response | Nothing is created then | The job runs after a PUT that leaves an **enabled** framework with `autoCreateTests` on. A create POST has no rules yet, so a subset's `autoCreateTestRuleIds` goes on a later PUT. Hand-build only rules whose `blocker` is set (`requires_column`, `requires_parameters`, `requires_reference_dataset`, `unsupported_subtype`, `no_default_threshold`) |
 | Rule create with only `name` | 400 (scope/type required) | Include `scope` and `type` |
 | Evidence POST with the wrong field, or an extra field (e.g. `fileName`) | 400 (field required / "Unknown field") | For document, url, and text, send exactly one field matching `evidenceType`: `storageUri`/`url`/`text`. An attestation needs `value`, `periodStart`, `periodEnd`, and `description` (https://docs.openlayer.com/governance/api-access.md) |
-| Uploading to the presigned URL with `PUT` or a raw body | 405 / 415 | POST as `multipart/form-data` (`curl -F "file=@..."`) |
+| Using one upload method for every presigned URL | Upload rejected by the storage backend | Pick by `storageUri` scheme: `s3://` & `local://` → `multipart/form-data` POST (`s3://` with `fields` before `file`); `azure://`, `gcs://`, `oci://` → raw `PUT` with `Content-Type` (`azure://` adds `x-ms-blob-type: BlockBlob`) |
 | Confusing the two rule types | Wrong expectation | Platform rules auto-satisfy via usage; evidence rules need a submission (document, link, statement, or attestation) |
 | Trying to `DELETE` a built-in framework/rule | Rejected | Only custom frameworks/rules are deletable |
 | Treating platform rules as manual config | Wasted effort | Do the monitoring/testing work; the rule-result flips automatically |
