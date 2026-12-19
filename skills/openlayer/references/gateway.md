@@ -27,6 +27,7 @@ resp = client.responses.create(model="gpt-4o-mini", input="Hello!")
 - First request: https://docs.openlayer.com/gateway/make-your-first-request.md
 - Gemini apps keep the Google Gen AI SDK in API-key mode, with the gateway key as the API key and the base URL set to the gateway root (not `/v1`): `genai.Client(api_key="sk-olga-...", http_options={"base_url": "https://your-gateway.example.com"})`. `vertexai=True` (Vertex-shaped paths) is not served.
 - Gemini requests route only to `vertex_ai` providers. A route to or from the OpenAI or Anthropic APIs is refused with a 503 (no translation).
+- Per-request user attribution (used only when the gateway key has no `user_id`): pass `X-Openlayer-User-Id` on any endpoint (stripped before forwarding), OpenAI `safety_identifier` then `user`, or Anthropic `metadata.user_id` (Gemini is header-only; values are trimmed and capped at 255 chars). Caller-supplied IDs label traces only — budgets/limits, routing, model access, and trace destinations still evaluate against the key's `user_id`.
 
 ## Configure the gateway (admin, mostly UI)
 
@@ -34,7 +35,7 @@ resp = client.responses.create(model="gpt-4o-mini", input="Hello!")
 - **Issue/revoke API keys** (`sk-olga-…`), per app/teammate: https://docs.openlayer.com/gateway/api-keys.md
 - **Budgets & limits** (cost/requests/tokens, per key or team, daily/weekly/monthly) — UI; hitting a cap returns `429` and the request is not forwarded: https://docs.openlayer.com/gateway/budgets-and-limits.md
 - **Guardrails** (PII / prompt-injection; input/output/both; block or redact): https://docs.openlayer.com/gateway/guardrails.md — see `references/guardrails.md`. Output guardrails skip streamed responses.
-- **Observability**: set an Openlayer API key + inference pipeline id in the gateway config and every request is published as a trace — no SDK in the app: https://docs.openlayer.com/gateway/observability.md
+- **Observability**: set an Openlayer API key + inference pipeline id in the gateway config and every request is published as a trace (automatically carrying `api_key_id`, `api_key_name`, `team_id`, and `team_name` in root-step metadata when set) — no SDK in the app: https://docs.openlayer.com/gateway/observability.md
 - **Model routing / use any model**: route `/v1/responses` to Anthropic (and back) with auto-translation; images/docs/web-search aren't translated (`501`): https://docs.openlayer.com/gateway/route-requests.md , /gateway/use-any-model.md
 
 ## Gateway vs SDK tracing
@@ -54,3 +55,5 @@ SDK tracing = finer-grained custom spans via `@trace`. Don't run both for the sa
 | Adding SDK tracing on top of the gateway | Duplicate traces | Pick one path per call |
 | Expecting output guardrails to catch streamed tokens | They don't run on streams | Guard at input, or disable streaming where it matters |
 | Assuming providers auto-connect | No upstream configured | Add providers in gateway config first |
+| Passing `X-Openlayer-User-Id` or body user fields with a key that already has a `user_id` | The key's `user_id` always wins | Use a gateway key without `user_id` for per-end-user attribution |
+| Expecting `X-Openlayer-User-Id` (or body user fields) to drive per-user limits, routing, model access, or trace destinations | Caller-supplied values only label traces; those rules still use the key's `user_id` | Issue per-user gateway keys (with `user_id`) when rules must target individual users |
