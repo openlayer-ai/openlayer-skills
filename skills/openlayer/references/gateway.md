@@ -27,6 +27,8 @@ resp = client.responses.create(model="gpt-4o-mini", input="Hello!")
 - First request: https://docs.openlayer.com/gateway/make-your-first-request.md
 - Gemini apps keep the Google Gen AI SDK in API-key mode, with the gateway key as the API key and the base URL set to the gateway root (not `/v1`): `genai.Client(api_key="sk-olga-...", http_options={"base_url": "https://your-gateway.example.com"})`. `vertexai=True` (Vertex-shaped paths) is not served.
 - Gemini requests route only to `vertex_ai` providers. A route to or from the OpenAI or Anthropic APIs is refused with a 503 (no translation).
+- **Trace session & custom metadata headers** (stripped before forwarding; pass via `extra_headers`, `headers`, or `default_headers`): `X-Openlayer-Session-Id` (≤255 chars) sets `session_id` to group multi-turn traces (otherwise each trace gets its own session). `X-Openlayer-Metadata` takes a JSON object of ≤16 keys (≤64 chars each) with flat scalar values only (strings ≤512 chars, finite numbers / 64-bit ints, or booleans); each key lands in root-step metadata and as an Openlayer column. Request-body `metadata` is ignored. Invalid JSON, oversized/excess entries, non-scalars, and reserved names (gateway labels like `model`/`provider`/`api_key_name`, row/root-step fields like `inferenceId`/`user_query`/`session_id`, and `openlayer_*`) are silently dropped without failing the request.
+- **`X-Request-ID` must be unique per request**: it becomes the trace ID in Openlayer, so reusing it across requests collides/overwrites the trace. Use `X-Openlayer-Session-Id` to group multi-turn requests.
 
 ## Configure the gateway (admin, mostly UI)
 
@@ -54,3 +56,6 @@ SDK tracing = finer-grained custom spans via `@trace`. Don't run both for the sa
 | Adding SDK tracing on top of the gateway | Duplicate traces | Pick one path per call |
 | Expecting output guardrails to catch streamed tokens | They don't run on streams | Guard at input, or disable streaming where it matters |
 | Assuming providers auto-connect | No upstream configured | Add providers in gateway config first |
+| Passing custom metadata in the request body's `metadata` field | Ignored by the gateway | Send a JSON object in the `X-Openlayer-Metadata` header instead |
+| Reusing `X-Request-ID` to group a conversation | Sets the trace ID, so requests collide/overwrite the same trace | Keep `X-Request-ID` unique per request; group turns with `X-Openlayer-Session-Id` |
+| Sending nested/non-scalar values or reserved names (`user_query`, `inferenceId`, `model`, `api_key_name`, `openlayer_*`) in `X-Openlayer-Metadata` | Silently dropped without failing the request | Use flat scalars (strings, finite numbers, booleans) and non-reserved key names |
