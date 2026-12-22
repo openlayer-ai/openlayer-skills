@@ -54,6 +54,12 @@ governance docs pages.
   `project_owner_set`, `test_coverage`. `test_coverage` also needs `automationParams` with snake_case
   inner keys: `categories` (required; each `{name, subtypes, metric_keys?}`), plus optional `mode` and
   `required_step_names`. Unknown keys are rejected with 400.
+  `test_setup` accepts `automationParams.requires_passing` (strict boolean; `"true"` or `1` gets 400).
+  `PUT /rules/{id}` replaces the whole `automationParams` object, so include existing keys when toggling
+  it. Default (`false`/omitted) passes once matching tests exist; `true` requires active matching tests
+  to pass (full evaluation rules — including paused/suggested exclusion and skipped-result handling:
+  https://docs.openlayer.com/governance/platform-rules.md#require-tests-to-pass and
+  https://docs.openlayer.com/governance/api-access.md).
   An `evidence` rule can also carry `evidenceGuidance` (markdown) and an evidence
   template (`evidenceTemplateName` + `evidenceTemplateStorageUri`, optional
   `evidenceTemplateDescription`): evidence rules only, built-in rules' guidelines are read-only, and the
@@ -111,7 +117,9 @@ the relevant tests (`references/tests.md`, e.g. PII / bias / hallucination). Tha
 a byproduct of the integration work — then read `rule-results` to confirm it flipped to satisfied.
 For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. Check
 `GET /frameworks/{id}/auto-creatable-tests` and create only rules that return a `blocker`
-(`references/tests.md`).
+(`references/tests.md`). With `requires_passing: true`, creating the tests is not enough: they must run
+and pass, and a rule that requires both development and monitoring needs a separate test per mode for
+each metric (auto-create fills in the missing one).
 
 ## Common Mistakes
 
@@ -126,6 +134,7 @@ For a `test_setup` rule, flip `autoCreateTests` instead of hand-building tests. 
 | Setting `frameworkId` in the rule-create body to link it | Silently ignored — rule stays unattached | Create the rule, then `PATCH /frameworks/{id}/rules` with `{"ops":[{"op":"attach","ruleId":...}]}` |
 | Creating a `platform` rule with no `automationType` | rule-result errors "Unknown automation type" | Set a valid `automationType` (e.g. `monitoring_traces_enabled`) so it can auto-evaluate |
 | Expecting auto-created tests from framework POST, a disabled framework, or the PUT response | Nothing is created then | The job runs after a PUT that leaves an **enabled** framework with `autoCreateTests` on. A create POST has no rules yet, so a subset's `autoCreateTestRuleIds` goes on a later PUT. Hand-build only rules whose `blocker` is set (`requires_column`, `requires_parameters`, `requires_reference_dataset`, `unsupported_subtype`, `no_default_threshold`) |
+| Sending a non-boolean `requires_passing`, sending a partial `automationParams` on `PUT /rules/{id}`, or expecting a `requires_passing: true` rule to pass once its tests are created | 400 on `automationParams`, wiped `automationParams` keys, or the rule keeps failing | Send a JSON boolean with the full `automationParams` object, then run the tests and get them passing in each required mode |
 | Rule create with only `name` | 400 (scope/type required) | Include `scope` and `type` |
 | Evidence POST with the wrong field, or an extra field (e.g. `fileName`) | 400 (field required / "Unknown field") | For document, url, and text, send exactly one field matching `evidenceType`: `storageUri`/`url`/`text`. An attestation needs `value`, `periodStart`, `periodEnd`, and `description` (https://docs.openlayer.com/governance/api-access.md) |
 | Using one upload method for every presigned URL | Upload rejected by the storage backend | Pick by `storageUri` scheme: `s3://` & `local://` → `multipart/form-data` POST (`s3://` with `fields` before `file`); `azure://`, `gcs://`, `oci://` → raw `PUT` with `Content-Type` (`azure://` adds `x-ms-blob-type: BlockBlob`) |
